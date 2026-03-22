@@ -1,7 +1,33 @@
 """
-房天下沈阳租房采集测试 - 直接URL搜索
+⚠️  WARNING: URL Construction Strategy (Test Version Only)
+⚠️  警告: URL构造策略（仅测试版本）
 
-绕过搜索框，直接构造搜索URL
+This script uses URL construction strategy which is NOT the default safe strategy.
+本脚本使用URL构造策略，这不是默认的安全策略。
+
+According to ATIS Strategy Priority Guidelines (docs/STRATEGY_PRIORITY.md):
+根据ATIS策略优先级规范 (docs/STRATEGY_PRIORITY.md):
+
+1. First Priority: Click Simulation (Safe Strategy) - 第一优先: 点击模拟 (安全策略)
+2. Second Priority: URL Construction (Speed Strategy, Requires Authorization) - 第二优先: URL构造 (速度策略，需授权)
+
+⚠️  DO NOT USE in production without:
+⚠️  未经以下许可请勿在生产环境使用:
+   - Website anti-crawl level verified as LOW (网站反爬等级经验证为低)
+   - A/B test proven success rate > 95% (A/B测试证明成功率>95%)
+   - Explicit authorization from Big Boss (获得Big Boss明确授权)
+
+⚠️  URL construction may:
+⚠️  URL构造可能会导致:
+   - Trigger anti-crawl mechanisms (触发反爬机制)
+   - Get IP blocked (导致IP被封锁)
+   - Consume IP pool resources (消耗IP池资源)
+   - Fail silently without detection (静默失败无法检测)
+
+For standard safe approach, use: fang_shenyang_click_test.py (Click Simulation)
+标准安全方式请使用: fang_shenyang_click_test.py (点击模拟)
+
+房天下沈阳租房采集测试 - 直接URL搜索 (测试版本)
 """
 
 import sys
