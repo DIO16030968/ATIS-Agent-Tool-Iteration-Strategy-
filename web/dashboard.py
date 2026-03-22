@@ -568,7 +568,43 @@ DASHBOARD_HTML = """
             } catch (e) {
                 console.error('加载元策略失败:', e);
             }
+        }        // 查看策略详情
+        async function viewPolicy(policyId) {
+            try {
+                const response = await fetch(`/api/policy/${policyId}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert('获取策略详情失败: ' + data.error);
+                    return;
+                }
+                
+                // 格式化显示策略详情
+                const details = JSON.stringify(data.policy, null, 2);
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                    background: rgba(0,0,0,0.8); z-index: 1000; display: flex;
+                    align-items: center; justify-content: center;
+                `;
+                modal.innerHTML = `
+                    <div style="background: #1e293b; padding: 20px; border-radius: 8px; max-width: 80%; max-height: 80%; overflow: auto;">
+                        <h3 style="margin-top: 0; color: #60a5fa;">策略详情: ${data.policy.id}</h3>
+                        <pre style="background: #0f172a; padding: 15px; border-radius: 4px; overflow: auto; color: #e2e8f0;">${details}</pre>
+                        <button class="btn" onclick="this.parentElement.parentElement.remove()" style="margin-top: 10px;">关闭</button>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+                modal.onclick = (e) => {
+                    if (e.target === modal) modal.remove();
+                };
+            } catch (e) {
+                console.error('查看策略详情失败:', e);
+                alert('查看策略详情失败');
+            }
         }
+
+
 
         // 页面加载时初始化
         document.addEventListener('DOMContentLoaded', () => {
@@ -780,3 +816,27 @@ def run_dashboard(host='0.0.0.0', port=8080, debug=False):
 
 if __name__ == '__main__':
     run_dashboard()
+# 追加到dashboard.py的API端点
+
+@app.route('/api/policy/<policy_id>')
+def get_policy_detail(policy_id):
+    """获取策略详情"""
+    try:
+        import yaml
+        policies_dir = Path("~/.openclaw/atis-project/policies").expanduser()
+        
+        # 查找对应的策略文件
+        for yaml_file in policies_dir.glob("*.yaml"):
+            try:
+                with open(yaml_file, 'r', encoding='utf-8') as f:
+                    data = yaml.safe_load(f)
+                
+                if data.get('id') == policy_id or yaml_file.stem == policy_id:
+                    return jsonify({"policy": data})
+            except:
+                continue
+        
+        return jsonify({"error": "策略未找到"}), 404
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
