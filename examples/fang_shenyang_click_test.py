@@ -16,6 +16,7 @@ import asyncio
 import random  # 新增：随机延迟
 from playwright.async_api import async_playwright
 from core.utils.url_utils import resolve_url
+from core.utils.load_strategy import get_load_config  # 新增：智能加载策略
 from core.experience.library import ExperienceLibrary, ExecutionExperience
 
 
@@ -26,7 +27,7 @@ async def test_fang_shenyang_click():
     print("="*60)
     
     # 搜索关键词
-    keyword = "钻石星座"
+    keyword = "城开中心"
     
     results = {
         "list_page": {"success": False, "data": [], "message": ""},
@@ -49,9 +50,11 @@ async def test_fang_shenyang_click():
         page = await context.new_page()
         
         try:
-            # 步骤1: 访问房天下沈阳站
+            # 步骤1: 访问房天下沈阳站 (使用智能加载策略)
             print("\n📍 步骤1: 访问房天下沈阳站...")
-            await page.goto("https://sy.fang.com/", wait_until="networkidle", timeout=30000)
+            config = get_load_config("list", "text")  # 列表页文本采集
+            print(f"   加载策略: {config['wait_until']}, 超时: {config['timeout']}ms")
+            await page.goto("https://sy.fang.com/", wait_until=config['wait_until'], timeout=config['timeout'])
             print(f"✅ 首页加载成功: {page.url}")
             
             # 随机延迟 1000-5000ms
@@ -219,11 +222,14 @@ async def test_fang_shenyang_click():
                     try:
                         print(f"   [{house['index']}] 访问: {house['title'][:30]}...")
                         
-                        # 访问详情页 - 带重试机制
+                        # 访问详情页 - 带重试机制和智能加载策略
                         success = False
                         for attempt in range(2):  # 尝试2次
                             try:
-                                await page.goto(house["url"], wait_until="domcontentloaded", timeout=20000)  # 20秒超时
+                                # 详情页文本采集，使用domcontentloaded
+                                detail_config = get_load_config("detail", "text")
+                                print(f"       加载策略: {detail_config['wait_until']}, 超时: {detail_config['timeout']}ms")
+                                await page.goto(house["url"], wait_until=detail_config['wait_until'], timeout=detail_config['timeout'])
                                 success = True
                                 break
                             except Exception as e:
@@ -297,7 +303,7 @@ def save_and_record_results(results):
     import json
     from datetime import datetime
     
-    keyword = results.get("keyword", "钻石星座")
+    keyword = results.get("keyword", "城开中心")
     
     output = {
         "timestamp": datetime.now().isoformat(),
@@ -306,6 +312,7 @@ def save_and_record_results(results):
         "search_keyword": keyword,
         "method": "click_simulation",  # 标准策略
         "strategy": "safe_first",       # 安全优先
+        "optimization": "20s_timeout_random_delay_1retry",  # 优化配置
         "duration_ms": results.get("duration_ms", 0),
         "results": results
     }
@@ -320,7 +327,7 @@ def save_and_record_results(results):
     
     exp = ExecutionExperience.from_execution_result(
         url=f"https://sy.fang.com/chuzu/?keyword={keyword}",
-        policy_id="fang_shenyang_click",
+        policy_id="fang_shenyang_click_optimized",
         executor_name="playwright",
         success=list_success,
         duration_ms=results.get("duration_ms", 0),
@@ -366,11 +373,12 @@ def print_summary(results):
 
 async def main():
     """主函数"""
-    keyword = "钻石星座"
+    keyword = "城开中心"
     print(f"""
 ╔═══════════════════════════════════════════════════════════════╗
 ║     房天下沈阳租房采集测试 (点击模拟 - 标准策略)              ║
 ║     关键词: {keyword}                                    ║
+║     优化: 20秒超时 + 1-5秒随机延迟 + 1次重试                 ║
 ║     遵循ATIS策略优先级规范: 安全优先，点击优先               ║
 ╚═══════════════════════════════════════════════════════════════╝
     """)
