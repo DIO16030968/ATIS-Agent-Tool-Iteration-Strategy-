@@ -7,6 +7,10 @@ pydantic>=2.0.0
 pyyaml>=6.0
 watchdog>=3.0.0
 
+# Web监控面板
+flask>=2.3.0
+flask-cors>=4.0.0
+
 # 错误处理和日志
 structlog>=23.0.0
 
