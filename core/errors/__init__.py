@@ -2,14 +2,18 @@
 ATIS错误处理框架
 
 统一的错误分类、处理、记录机制
+支持配置管理和自动清理
 """
 
+import os
+import time
 import traceback
 from typing import Any, Dict, List, Optional, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
 import hashlib
+from pathlib import Path
 
 from core.base import ErrorType, ExecutionContext, ExecutionResult
 
@@ -28,20 +32,18 @@ class ErrorRecord:
     resolution: Optional[str] = None
     
     def to_dict(self) -> Dict:
+        """转换为字典（精简存储，防止过大）"""
         return {
             "error_id": self.error_id,
             "error_type": self.error_type.value,
-            "error_message": self.error_message,
-            "stack_trace": self.stack_trace,
+            "error_message": self.error_message[:500] if self.error_message else None,  # 限制500字符
+            "stack_trace": self.stack_trace[:2000] if self.stack_trace else None,  # 限制2000字符
             "context": {
-                "url": self.context.url,
+                "url": self.context.url[:200] if self.context.url else None,  # 限制200字符
                 "policy_id": self.context.policy_id,
-                "timestamp": self.context.timestamp.isoformat(),
             },
             "timestamp": self.timestamp.isoformat(),
-            "screenshot_path": self.screenshot_path,
             "resolved": self.resolved,
-            "resolution": self.resolution,
         }
     
     @classmethod
@@ -53,17 +55,17 @@ class ErrorRecord:
         screenshot_path: Optional[str] = None
     ) -> "ErrorRecord":
         """从异常创建错误记录"""
-        # 生成唯一ID
-        error_content = f"{error_type.value}:{str(error)}:{context.url}"
+        # 生成唯一ID（基于错误内容和URL）
+        error_content = f"{error_type.value}:{str(error)[:100]}:{context.url[:100]}"
         error_id = hashlib.md5(error_content.encode()).hexdigest()[:12]
         
         return cls(
             error_id=error_id,
             error_type=error_type,
-            error_message=str(error),
-            stack_trace=traceback.format_exc(),
+            error_message=str(error)[:1000],  # 限制长度
+            stack_trace=traceback.format_exc()[:5000],  # 限制长度
             context=context,
-            screenshot_path=screenshot_path
+            screenshot_path=screenshot_path,
         )
 
 
@@ -72,10 +74,27 @@ class ErrorHandler:
     错误处理器
     
     负责错误的分类、记录、处理
+    支持日志轮转和自动清理
     """
     
-    def __init__(self, error_log_path: str = "/tmp/atis_errors.jsonl"):
-        self.error_log_path = error_log_path
+    def __init__(
+        self,
+        log_dir: str = "/tmp/atis_logs",
+        max_file_size: int = 50 * 1024 * 1024,  # 50MB
+        max_days: int = 7,
+        enabled: bool = True
+    ):
+        self.log_dir = Path(log_dir)
+        self.max_file_size = max_file_size
+        self.max_days = max_days
+        self.enabled = enabled
+        
+        # 创建日志目录
+        if self.enabled:
+            self.log_dir.mkdir(parents=True, exist_ok=True)
+            # 启动时清理旧日志
+            self._cleanup_old_logs()
+        
         self._handlers: Dict[ErrorType, List[Callable]] = {
             error_type: [] for error_type in ErrorType
         }
@@ -83,16 +102,9 @@ class ErrorHandler:
     
     def _setup_default_handlers(self):
         """设置默认错误处理器"""
-        # Timeout错误处理
         self.register_handler(ErrorType.TIMEOUT, self._handle_timeout)
-        
-        # NoSuchElement错误处理
         self.register_handler(ErrorType.NO_SUCH_ELEMENT, self._handle_no_element)
-        
-        # Captcha错误处理
         self.register_handler(ErrorType.CAPTCHA_DETECTED, self._handle_captcha)
-        
-        # Network错误处理
         self.register_handler(ErrorType.NETWORK_ERROR, self._handle_network)
     
     def register_handler(self, error_type: ErrorType, handler: Callable):
@@ -106,19 +118,15 @@ class ErrorHandler:
         context: ExecutionContext,
         screenshot_path: Optional[str] = None
     ) -> Dict[str, Any]:
-        """
-        处理错误
-        
-        Returns:
-            处理结果，包含建议的修复措施
-        """
+        """处理错误"""
         # 创建错误记录
         record = ErrorRecord.from_exception(
             error, error_type, context, screenshot_path
         )
         
         # 记录到日志
-        self._log_error(record)
+        if self.enabled:
+            self._log_error(record)
         
         # 调用对应处理器
         handlers = self._handlers.get(error_type, [])
@@ -136,13 +144,49 @@ class ErrorHandler:
             "error_id": record.error_id,
             "error_type": error_type.value,
             "suggestions": suggestions,
-            "record": record
         }
     
     def _log_error(self, record: ErrorRecord):
-        """记录错误到日志文件"""
-        with open(self.error_log_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record.to_dict(), ensure_ascii=False) + "\n")
+        """记录错误到日志文件（带大小检查）"""
+        try:
+            # 按天生成日志文件名
+            date_str = datetime.now().strftime("%Y%m%d")
+            log_file = self.log_dir / f"errors_{date_str}.jsonl"
+            
+            # 检查文件大小，如果超过限制则重命名
+            if log_file.exists() and log_file.stat().st_size > self.max_file_size:
+                backup_name = f"errors_{date_str}_{int(time.time())}.jsonl"
+                log_file.rename(self.log_dir / backup_name)
+                print(f"📝 日志文件超过{self.max_file_size/1024/1024:.0f}MB，已轮转")
+            
+            # 写入错误记录
+            with open(log_file, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record.to_dict(), ensure_ascii=False) + "\n")
+                
+        except Exception as e:
+            # 记录失败不抛出异常，避免影响主流程
+            print(f"⚠️  记录错误日志失败: {e}")
+    
+    def _cleanup_old_logs(self):
+        """清理旧日志文件"""
+        if not self.log_dir.exists():
+            return
+        
+        now = time.time()
+        max_age = self.max_days * 24 * 3600
+        
+        cleaned = 0
+        for log_file in self.log_dir.glob("*.jsonl"):
+            try:
+                file_age = now - log_file.stat().st_mtime
+                if file_age > max_age:
+                    log_file.unlink()
+                    cleaned += 1
+            except:
+                pass
+        
+        if cleaned > 0:
+            print(f"🧹 清理{self.max_days}天前日志: {cleaned}个文件")
     
     def _handle_timeout(self, error: Exception, context: ExecutionContext) -> Dict:
         """处理超时错误"""
@@ -198,28 +242,48 @@ class ErrorHandler:
         """获取错误统计"""
         stats = {error_type.value: 0 for error_type in ErrorType}
         
+        if not self.enabled or not self.log_dir.exists():
+            return stats
+        
         try:
-            with open(self.error_log_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    try:
-                        record = json.loads(line.strip())
-                        error_type = record.get("error_type", "unknown")
-                        if error_type in stats:
-                            stats[error_type] += 1
-                    except:
-                        continue
-        except FileNotFoundError:
+            for log_file in self.log_dir.glob("*.jsonl"):
+                with open(log_file, "r", encoding="utf-8") as f:
+                    for line in f:
+                        try:
+                            record = json.loads(line.strip())
+                            error_type = record.get("error_type", "unknown")
+                            if error_type in stats:
+                                stats[error_type] += 1
+                        except:
+                            continue
+        except:
             pass
         
         return stats
+    
+    def get_disk_usage(self) -> Dict[str, int]:
+        """获取日志磁盘使用情况"""
+        total = 0
+        file_count = 0
+        
+        if self.log_dir.exists():
+            for f in self.log_dir.glob("*.jsonl"):
+                try:
+                    total += f.stat().st_size
+                    file_count += 1
+                except:
+                    pass
+        
+        return {
+            "total_bytes": total,
+            "total_mb": round(total / 1024 / 1024, 2),
+            "file_count": file_count,
+            "log_dir": str(self.log_dir)
+        }
 
 
 class RetryManager:
-    """
-    重试管理器
-    
-    管理失败后的重试逻辑
-    """
+    """重试管理器"""
     
     def __init__(self, max_retries: int = 3):
         self.max_retries = max_retries
@@ -231,8 +295,8 @@ class RetryManager:
         self._retry_policies = {
             ErrorType.TIMEOUT: {
                 "max_retries": 2,
-                "backoff_factor": 2,  # 指数退避
-                "delay": [2, 4],  # 第1次2秒，第2次4秒
+                "backoff_factor": 2,
+                "delay": [2, 4],
                 "adjust_strategy": True
             },
             ErrorType.NO_SUCH_ELEMENT: {
@@ -248,7 +312,7 @@ class RetryManager:
                 "switch_proxy": True
             },
             ErrorType.CAPTCHA_DETECTED: {
-                "max_retries": 0,  # 不重试，直接上报
+                "max_retries": 0,
                 "escalate_immediately": True
             },
             ErrorType.PROXY_BLOCKED: {
@@ -290,7 +354,6 @@ class RetryManager:
         if attempt < len(delays):
             return delays[attempt]
         
-        # 超出预定义延迟，使用指数退避
         backoff_factor = policy.get("backoff_factor", 2)
         return delays[-1] * (backoff_factor ** (attempt - len(delays) + 1))
     

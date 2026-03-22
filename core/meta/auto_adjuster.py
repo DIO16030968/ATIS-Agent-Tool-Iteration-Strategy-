@@ -39,11 +39,19 @@ class PolicyAutoAdjuster:
     策略自动调整器
     
     根据失败情况自动调整策略参数
+    支持历史记录限制，防止内存无限增长
     """
     
-    def __init__(self):
+    def __init__(self, max_history: int = 100):
+        """
+        初始化
+        
+        Args:
+            max_history: 内存中最多保留的调整历史条数（默认100）
+        """
         self.meta_policy = HardcodedMetaPolicy()
         self.validator = PolicyValidator()
+        self._max_history = max_history
         self._adjustment_history: List[Dict] = []
     
     def auto_adjust(
@@ -301,7 +309,7 @@ class PolicyAutoAdjuster:
         error_type: ErrorType,
         adjustments: List[Dict]
     ):
-        """记录调整历史"""
+        """记录调整历史（带限制，防止内存无限增长）"""
         self._adjustment_history.append({
             "timestamp": time.time(),
             "error_type": error_type.value,
@@ -310,6 +318,11 @@ class PolicyAutoAdjuster:
             "adjustment_count": len(adjustments),
             "adjustment_types": [a.get("type") for a in adjustments]
         })
+        
+        # 限制历史记录数量，防止内存无限增长
+        if len(self._adjustment_history) > self._max_history:
+            # 保留最近的历史，删除旧的
+            self._adjustment_history = self._adjustment_history[-self._max_history:]
 
 
 # 便捷函数
