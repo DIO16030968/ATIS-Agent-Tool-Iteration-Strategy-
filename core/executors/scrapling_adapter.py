@@ -6,8 +6,7 @@ Scrapling执行器适配器
 
 import time
 from typing import Any, Dict, Optional
-from scrapling import Fetcher, Browser
-from scrapling.adaptors import ResponseAdaptor
+from scrapling import Fetcher, StealthyFetcher
 
 from core.base import (
     BaseExecutor, ExecutionResult, ExecutionContext,
@@ -22,11 +21,11 @@ class ScraplingExecutor(BaseExecutor):
     适用于静态/动态页面的快速数据采集
     """
     
-    def __init__(self, use_browser: bool = False):
+    def __init__(self, use_stealth: bool = False):
         super().__init__(name="scrapling")
-        self.use_browser = use_browser
+        self.use_stealth = use_stealth
         self._fetcher: Optional[Fetcher] = None
-        self._browser: Optional[Browser] = None
+        self._stealth_fetcher: Optional[StealthyFetcher] = None
     
     def _get_fetcher(self) -> Fetcher:
         """获取或创建Fetcher实例"""
@@ -34,11 +33,11 @@ class ScraplingExecutor(BaseExecutor):
             self._fetcher = Fetcher()
         return self._fetcher
     
-    def _get_browser(self) -> Browser:
-        """获取或创建Browser实例"""
-        if self._browser is None:
-            self._browser = Browser()
-        return self._browser
+    def _get_stealth_fetcher(self) -> StealthyFetcher:
+        """获取或创建StealthyFetcher实例"""
+        if self._stealth_fetcher is None:
+            self._stealth_fetcher = StealthyFetcher()
+        return self._stealth_fetcher
     
     def execute(self, task: Dict[str, Any], policy: Policy) -> ExecutionResult:
         """
@@ -59,14 +58,13 @@ class ScraplingExecutor(BaseExecutor):
         
         # 从策略获取配置
         config = policy.config
-        stealth = config.get("stealth", True)
         timeout = config.get("timeout", 30)
         
         try:
             # 获取页面
-            if self.use_browser:
-                page = self._get_browser()
-                response = page.get(url, stealth=stealth)
+            if self.use_stealth:
+                fetcher = self._get_stealth_fetcher()
+                response = fetcher.get(url, timeout=timeout)
             else:
                 fetcher = self._get_fetcher()
                 response = fetcher.get(url, timeout=timeout)
@@ -134,7 +132,7 @@ class ScraplingStealthExecutor(ScraplingExecutor):
     """
     
     def __init__(self):
-        super().__init__(use_browser=True)
+        super().__init__(use_stealth=True)
         self.name = "scrapling_stealth"
 
 

@@ -1,0 +1,81 @@
+version: '1.0'
+id: 58_zufang_detail_v1
+target: 58_zufang
+page_type: detail
+description: 58同城租房详情页采集策略（强反爬）
+
+loading:
+  wait_strategy: domcontentloaded
+  timeout: 45000
+  element_wait: .house-title
+
+timing:
+  stay_time:
+  - 3
+  - 5
+  between_pages:
+  - 5
+  - 8
+  after_action: 1.0
+
+proxy:
+  enabled: true
+  server: http://proxy.example.com:8080
+  rotation: true
+
+anti_detection:
+  enabled: true
+  stealth: true
+  random_user_agent: true
+  random_viewport: true
+  disable_webdriver: true
+
+extraction:
+  selectors:
+    title:
+      selector: .house-title
+      attribute: text
+      fallback:
+      - h1
+      - .c-title
+    price:
+      selector: .c-content .price
+      attribute: text
+      transform: extract_number
+    room_count:
+      selector: .room .main
+      attribute: text
+    area:
+      selector: .area .main
+      attribute: text
+      transform: extract_number
+    floor:
+      selector: .floor .main
+      attribute: text
+    direction:
+      selector: .toward .main
+      attribute: text
+    community:
+      selector: .community .main a
+      attribute: text
+    address:
+      selector: .addr .main
+      attribute: text
+
+retry:
+  max_attempts: 5
+  backoff_factor: 2
+  retry_on:
+  - timeout
+  - network_error
+  - captcha
+
+custom_headers:
+  Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8
+  Accept-Language: zh-CN,zh;q=0.9
+  Accept-Encoding: gzip, deflate, br
+  Referer: https://{city}.58.com/
+
+created_at: '2026-03-22'
+updated_at: '2026-03-22'
+author: ATIS
