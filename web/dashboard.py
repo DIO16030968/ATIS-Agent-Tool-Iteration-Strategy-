@@ -814,6 +814,31 @@ def run_dashboard(host='0.0.0.0', port=8080, debug=False):
     app.run(host=host, port=port, debug=debug)
 
 
+
+
+@app.route('/api/policy/<policy_id>')
+def get_policy_detail(policy_id):
+    """获取策略详情"""
+    try:
+        import yaml
+        policies_dir = Path("~/.openclaw/atis-project/policies").expanduser()
+        
+        # 查找对应的策略文件
+        for yaml_file in policies_dir.glob("*.yaml"):
+            try:
+                with open(yaml_file, 'r', encoding='utf-8') as f:
+                    data = yaml.safe_load(f)
+                
+                if data.get('id') == policy_id or yaml_file.stem == policy_id:
+                    return jsonify({"policy": data})
+            except:
+                continue
+        
+        return jsonify({"error": "策略未找到"}), 404
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 if __name__ == '__main__':
     run_dashboard()
 # 追加到dashboard.py的API端点
