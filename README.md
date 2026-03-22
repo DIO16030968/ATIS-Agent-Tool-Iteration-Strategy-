@@ -2,6 +2,8 @@
 
 AI Agent工具迭代策略框架 - 让Agent在失败中学习，自动优化工具策略。
 
+openclaw agent工具自动迭代
+
 ## 架构
 
 ```
@@ -25,6 +27,7 @@ python -m atis.cli crawl --target fang_zufang --url "https://..."
 
 ## 项目状态
 
+- [x] Week 1 Day 1-2: 执行层基础 - **已完成**
 - [ ] Phase 1: 基础架构 (Week 1-4) - 进行中
 - [ ] Phase 2: 配置化 (Week 5-10) - 待开始
 - [ ] Phase 3: 智能化 (Month 3-6) - 待开始
@@ -36,3 +39,4 @@ python -m atis.cli crawl --target fang_zufang --url "https://..."
 
 ---
 Created: 2026-03-22
+Updated: 2026-03-22
