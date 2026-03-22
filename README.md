@@ -33,10 +33,17 @@ python examples/basic_usage.py
   - [x] 统一客户端接口 (ATISClient)
   - [x] 错误处理框架 (6种错误类型/7种重试策略)
   
-- [ ] **Week 2-4: 策略层 + 元策略层** - 🔄 待开始
-  - [ ] 策略YAML配置系统
-  - [ ] 策略热加载
-  - [ ] 硬编码元策略
+- [x] **Week 2: 策略层建设** - **✅ 已完成**
+  - [x] 策略Schema定义 (Pydantic)
+  - [x] 策略加载器 (YAML/热加载)
+  - [x] 策略验证器 (3级验证)
+  - [x] 策略模板库 (3个网站)
+  - [x] 基础策略文件 (房天下/58/小红书)
+
+- [ ] **Week 3-4: 元策略层** - 🔄 待开始
+  - [ ] 硬编码元策略规则
+  - [ ] 失败模式识别
+  - [ ] 策略自动调整
 
 - [ ] **Phase 2: 配置化** (Week 5-10) - ⏳ 待开始
 - [ ] **Phase 3: 智能化** (Month 3-6) - ⏳ 待开始
@@ -73,14 +80,57 @@ result = client.crawl(
     ],
     executor="playwright_enhanced"
 )
+
+# 方式3: 使用策略配置
+from core.policy import load_policy
+
+policy = load_policy("fang_zufang_detail_v1")
+result = client.crawl(
+    url="https://sy.zu.fang.com/...",
+    policy=policy,
+    executor="playwright"
+)
+```
+
+## 策略配置示例
+
+```yaml
+# policies/fang_zufang_detail_v1.yaml
+version: "1.0"
+id: fang_zufang_detail_v1
+target: fang_zufang
+page_type: detail
+
+loading:
+  wait_strategy: domcontentloaded
+  timeout: 30000
+
+timing:
+  stay_time: [1, 3]
+  between_pages: [2, 4]
+
+extraction:
+  selectors:
+    title:
+      selector: ".title"
+      attribute: text
+      fallback: ["h1"]
+    price:
+      selector: ".price"
+      attribute: text
+
+retry:
+  max_attempts: 3
+  backoff_factor: 2
 ```
 
 ## 文档
 
 - `examples/basic_usage.py` - 使用示例
+- `policies/*.yaml` - 策略配置示例
 - `docs/architecture.md` - 架构设计 (待补充)
 - `docs/usage.md` - 使用指南 (待补充)
 
 ---
 Created: 2026-03-22
-Updated: 2026-03-22 (Week 1 完成)
+Updated: 2026-03-22 (Week 1-2 完成)

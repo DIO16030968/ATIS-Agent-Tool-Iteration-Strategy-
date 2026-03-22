@@ -5,6 +5,7 @@ playwright>=1.40.0
 # 策略层依赖
 pydantic>=2.0.0
 pyyaml>=6.0
+watchdog>=3.0.0
 
 # 错误处理和日志
 structlog>=23.0.0
@@ -21,4 +22,5 @@ mypy
 
 # 类型提示
 types-PyYAML
+
 
