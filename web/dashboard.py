@@ -592,7 +592,7 @@ def get_stats():
     """获取统计数据"""
     try:
         # 从经验库获取统计
-        all_experiences = experience_lib.get_recent_experiences(limit=1000)
+        all_experiences = experience_lib.get_experiences(limit=1000)
         
         total = len(all_experiences)
         success_count = sum(1 for e in all_experiences if e.success)
@@ -619,7 +619,7 @@ def get_executions():
     """获取执行历史"""
     try:
         limit = request.args.get('limit', 20, type=int)
-        experiences = experience_lib.get_recent_experiences(limit=limit)
+        experiences = experience_lib.get_experiences(limit=limit)
         
         return jsonify({
             "executions": [
