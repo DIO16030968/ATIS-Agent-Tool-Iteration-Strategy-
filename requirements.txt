@@ -1,0 +1,19 @@
+# 执行层依赖
+scrapling>=0.1.0
+playwright>=1.40.0
+
+# 策略层依赖
+pydantic>=2.0.0
+pyyaml>=6.0
+
+# 元策略层依赖
+# (Phase 2添加)
+
+# 测试依赖
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+
+# 开发工具
+black
+flake8
+mypy
