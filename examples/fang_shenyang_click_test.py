@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import asyncio
+import random  # 新增：随机延迟
 from playwright.async_api import async_playwright
 from core.utils.url_utils import resolve_url
 from core.experience.library import ExperienceLibrary, ExecutionExperience
@@ -24,12 +25,16 @@ async def test_fang_shenyang_click():
     print("🏠 房天下沈阳租房采集测试 (点击模拟 - 标准策略)")
     print("="*60)
     
+    # 搜索关键词
+    keyword = "钻石星座"
+    
     results = {
         "list_page": {"success": False, "data": [], "message": ""},
         "detail_pages": {"success": False, "data": []},
         "errors": [],
         "start_time": None,
-        "end_time": None
+        "end_time": None,
+        "keyword": keyword
     }
     
     import time
@@ -48,6 +53,12 @@ async def test_fang_shenyang_click():
             print("\n📍 步骤1: 访问房天下沈阳站...")
             await page.goto("https://sy.fang.com/", wait_until="networkidle", timeout=30000)
             print(f"✅ 首页加载成功: {page.url}")
+            
+            # 随机延迟 1000-5000ms
+            delay = random.randint(1000, 5000)
+            print(f"   随机延迟 {delay}ms...")
+            await page.wait_for_timeout(delay)
+            
             await page.screenshot(path="/tmp/fang_sy_click_step1.png")
             
             # 步骤2: 点击"租房"链接
@@ -63,6 +74,11 @@ async def test_fang_shenyang_click():
                 await rental_link.click()
                 await page.wait_for_load_state("networkidle")
                 print(f"✅ 点击成功，当前URL: {page.url}")
+                
+                # 随机延迟 1000-5000ms
+                delay = random.randint(1000, 5000)
+                print(f"   随机延迟 {delay}ms...")
+                await page.wait_for_timeout(delay)
             else:
                 raise Exception("未找到租房链接")
             
@@ -87,8 +103,8 @@ async def test_fang_shenyang_click():
                 await page.wait_for_timeout(200)
                 
                 # 输入关键词
-                await search_input.fill("万锦和平里")
-                print("   输入搜索关键词: 万锦和平里")
+                await search_input.fill(keyword)
+                print(f"   输入搜索关键词: {keyword}")
                 
                 # 查找搜索按钮
                 search_btn = await page.wait_for_selector(
@@ -105,6 +121,11 @@ async def test_fang_shenyang_click():
                     await search_input.press("Enter")
                     await page.wait_for_load_state("networkidle")
                     print(f"✅ 搜索完成(回车): {page.url}")
+                
+                # 随机延迟 1000-5000ms
+                delay = random.randint(1000, 5000)
+                print(f"   随机延迟 {delay}ms...")
+                await page.wait_for_timeout(delay)
             else:
                 raise Exception("未找到搜索框")
             
@@ -190,9 +211,32 @@ async def test_fang_shenyang_click():
                     if not house.get("url"):
                         continue
                     
+                    # 随机延迟 1000-5000ms
+                    delay = random.randint(1000, 5000)
+                    print(f"   随机延迟 {delay}ms...")
+                    await page.wait_for_timeout(delay)
+                    
                     try:
                         print(f"   [{house['index']}] 访问: {house['title'][:30]}...")
-                        await page.goto(house["url"], wait_until="domcontentloaded", timeout=15000)
+                        
+                        # 访问详情页 - 带重试机制
+                        success = False
+                        for attempt in range(2):  # 尝试2次
+                            try:
+                                await page.goto(house["url"], wait_until="domcontentloaded", timeout=20000)  # 20秒超时
+                                success = True
+                                break
+                            except Exception as e:
+                                if attempt == 0:
+                                    print(f"       第1次失败，等待重试...")
+                                    retry_delay = random.randint(3000, 5000)
+                                    await page.wait_for_timeout(retry_delay)
+                                else:
+                                    raise e
+                        
+                        if not success:
+                            raise Exception("两次尝试都失败")
+                        
                         await page.wait_for_timeout(2000)
                         
                         detail = {
@@ -253,11 +297,13 @@ def save_and_record_results(results):
     import json
     from datetime import datetime
     
+    keyword = results.get("keyword", "钻石星座")
+    
     output = {
         "timestamp": datetime.now().isoformat(),
         "target": "房天下沈阳租房",
         "url": "https://sy.fang.com/",
-        "search_keyword": "万锦和平里",
+        "search_keyword": keyword,
         "method": "click_simulation",  # 标准策略
         "strategy": "safe_first",       # 安全优先
         "duration_ms": results.get("duration_ms", 0),
@@ -273,7 +319,7 @@ def save_and_record_results(results):
     list_success = results["list_page"]["success"]
     
     exp = ExecutionExperience.from_execution_result(
-        url="https://sy.fang.com/",
+        url=f"https://sy.fang.com/chuzu/?keyword={keyword}",
         policy_id="fang_shenyang_click",
         executor_name="playwright",
         success=list_success,
@@ -320,9 +366,11 @@ def print_summary(results):
 
 async def main():
     """主函数"""
-    print("""
+    keyword = "钻石星座"
+    print(f"""
 ╔═══════════════════════════════════════════════════════════════╗
 ║     房天下沈阳租房采集测试 (点击模拟 - 标准策略)              ║
+║     关键词: {keyword}                                    ║
 ║     遵循ATIS策略优先级规范: 安全优先，点击优先               ║
 ╚═══════════════════════════════════════════════════════════════╝
     """)
