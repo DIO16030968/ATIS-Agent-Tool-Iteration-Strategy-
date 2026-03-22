@@ -6,14 +6,19 @@ playwright>=1.40.0
 pydantic>=2.0.0
 pyyaml>=6.0
 
-# 元策略层依赖
-# (Phase 2添加)
+# 错误处理和日志
+structlog>=23.0.0
 
 # 测试依赖
 pytest>=7.0.0
 pytest-asyncio>=0.21.0
+pytest-cov>=4.0.0
 
 # 开发工具
 black
 flake8
 mypy
+
+# 类型提示
+types-PyYAML
+
