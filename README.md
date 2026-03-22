@@ -23,6 +23,7 @@ pytest tests/
 
 # 使用示例
 python examples/basic_usage.py
+python examples/meta_policy_usage.py
 ```
 
 ## 项目状态
@@ -40,13 +41,42 @@ python examples/basic_usage.py
   - [x] 策略模板库 (3个网站)
   - [x] 基础策略文件 (房天下/58/小红书)
 
-- [ ] **Week 3-4: 元策略层** - 🔄 待开始
-  - [ ] 硬编码元策略规则
-  - [ ] 失败模式识别
-  - [ ] 策略自动调整
+- [x] **Week 3: 元策略层建设** - **✅ 已完成**
+  - [x] 硬编码元策略规则 (7种错误类型)
+  - [x] 策略自动调整器 (自动重试+调整)
+  - [x] 集成执行器 (三层整合)
+  - [x] 执行统计和错误汇总
+
+- [ ] **Phase 1 Week 4: 整合测试** - 🔄 待开始
+  - [ ] 房天下完整测试
+  - [ ] 58同城完整测试
+  - [ ] 自动调整验证
 
 - [ ] **Phase 2: 配置化** (Week 5-10) - ⏳ 待开始
 - [ ] **Phase 3: 智能化** (Month 3-6) - ⏳ 待开始
+
+## 架构总览
+
+```
+┌─────────────────────────────────────────────────────┐
+│  Layer 3: 元策略层 (Meta-Policy)                     │
+│  ├─ HardcodedMetaPolicy: 硬编码规则库               │
+│  ├─ PolicyAutoAdjuster: 策略自动调整               │
+│  └─ ATISExecutor: 集成执行器                        │
+├─────────────────────────────────────────────────────┤
+│  Layer 2: 策略层 (Policy)                            │
+│  ├─ PolicyLoader: 策略加载器                        │
+│  ├─ PolicyValidator: 策略验证器                     │
+│  ├─ Policy Templates: 策略模板库                    │
+│  └─ YAML Policies: 策略配置文件                     │
+├─────────────────────────────────────────────────────┤
+│  Layer 1: 执行层 (Execution)                         │
+│  ├─ ScraplingExecutor: 静态/动态采集                │
+│  ├─ PlaywrightExecutor: 浏览器自动化                │
+│  ├─ EnhancedPlaywright: 增强版执行器                │
+│  └─ ErrorHandler: 错误处理框架                      │
+└─────────────────────────────────────────────────────┘
+```
 
 ## 可用执行器
 
@@ -60,36 +90,49 @@ python examples/basic_usage.py
 
 ## 使用示例
 
+### 方式1: 简单快速采集
 ```python
-from core.client import ATISClient, quick_crawl
+from core import quick_crawl
 
-# 方式1: 简单快速采集
 result = quick_crawl(
     url="https://example.com",
     selectors={"title": "h1", "price": ".price"}
 )
+```
 
-# 方式2: 客户端方式
-client = ATISClient()
-result = client.crawl(
-    url="https://example.com",
-    actions=[
-        {"type": "fill", "selector": "#search", "value": "query"},
-        {"type": "click", "selector": "#submit"},
-        {"type": "extract", "selector": ".result", "field": "data"}
-    ],
-    executor="playwright_enhanced"
-)
+### 方式2: 使用策略配置
+```python
+from core import atis_crawl, load_policy
 
-# 方式3: 使用策略配置
-from core.policy import load_policy
-
-policy = load_policy("fang_zufang_detail_v1")
-result = client.crawl(
+# 使用预定义策略
+result = atis_crawl(
     url="https://sy.zu.fang.com/...",
-    policy=policy,
-    executor="playwright"
+    policy_id="fang_zufang_detail_v1",
+    auto_adjust=True  # 启用自动调整
 )
+```
+
+### 方式3: 自动调整演示
+```python
+from core import ATISExecutor, ExecutionConfig
+
+config = ExecutionConfig(
+    auto_adjust=True,
+    max_retries=3,
+    max_adjustments=2
+)
+
+executor = ATISExecutor(config)
+
+# 执行时会自动处理超时、验证码等错误
+result = executor.execute(
+    task={"url": "https://example.com", "selectors": {...}},
+    policy_id="fang_zufang_detail_v1"
+)
+
+# 查看执行统计
+print(executor.get_stats())
+# {'total': 10, 'success': 8, 'failed': 2, 'adjusted': 3}
 ```
 
 ## 策略配置示例
@@ -126,11 +169,10 @@ retry:
 
 ## 文档
 
-- `examples/basic_usage.py` - 使用示例
+- `examples/basic_usage.py` - 基础使用示例
+- `examples/meta_policy_usage.py` - 元策略使用示例
 - `policies/*.yaml` - 策略配置示例
-- `docs/architecture.md` - 架构设计 (待补充)
-- `docs/usage.md` - 使用指南 (待补充)
 
 ---
 Created: 2026-03-22
-Updated: 2026-03-22 (Week 1-2 完成)
+Updated: 2026-03-22 (Phase 1 Week 1-3 完成 - 三层架构完整实现)
