@@ -1,0 +1,99 @@
+version: 1.0.0
+description: 默认元策略规则
+rules:
+  TIMEOUT:
+    name: 超时错误处理
+    description: 页面加载超时，尝试减少等待时间或更换等待策略
+    priority: 100
+    max_applications: 3
+    adjustments:
+    - type: reduce_timeout
+      description: 减少超时时间到70%
+      config_changes:
+        loading.timeout:
+          change_type: multiply
+          value: 0.7
+    - type: switch_wait_strategy
+      description: 更换等待策略
+      config_changes:
+        loading.wait_strategy:
+          change_type: map
+          mapping:
+            networkidle: domcontentloaded
+            domcontentloaded: commit
+            commit: load
+  NO_SUCH_ELEMENT:
+    name: 元素未找到处理
+    description: 选择器无法找到元素，尝试备用选择器或等待
+    priority: 90
+    max_applications: 3
+    adjustments:
+    - type: try_backup_selectors
+      description: 使用备用选择器
+      action: rotate_to_next_fallback
+    - type: increase_delay
+      description: 增加等待时间
+      config_changes:
+        timing.after_action:
+          change_type: add
+          value: 1.0
+  CAPTCHA_DETECTED:
+    name: 验证码拦截处理
+    description: 检测到验证码，启用反检测措施
+    priority: 95
+    max_applications: 1
+    adjustments:
+    - type: enable_proxy
+      description: 启用代理
+      config_changes:
+        proxy.enabled:
+          change_type: set
+          value: true
+    - type: escalate_to_human
+      description: 需要人工介入
+      requires_human: true
+  NETWORK_ERROR:
+    name: 网络错误处理
+    description: 网络连接失败，重试或更换代理
+    priority: 80
+    max_applications: 3
+    adjustments:
+    - type: switch_proxy
+      description: 更换代理
+      action: rotate_proxy
+  PROXY_BLOCKED:
+    name: 代理被封处理
+    description: 代理IP被封，更换代理
+    priority: 85
+    max_applications: 2
+    adjustments:
+    - type: switch_proxy
+      description: 更换代理
+      action: rotate_proxy
+    - type: increase_delay
+      description: 增加延迟避免连续触发
+      config_changes:
+        timing.after_action:
+          change_type: add
+          value: 5.0
+  DATA_EMPTY:
+    name: 数据为空处理
+    description: 提取结果为空，检查选择器或等待更长时间
+    priority: 70
+    max_applications: 2
+    adjustments:
+    - type: adjust_selector
+      description: 尝试备用选择器
+      action: rotate_to_next_fallback
+  UNEXPECTED_STRUCTURE:
+    name: 结构异常处理
+    description: 页面结构与预期不符
+    priority: 60
+    max_applications: 1
+    adjustments:
+    - type: switch_wait_strategy
+      description: 等待更长时间让页面稳定
+      config_changes:
+        timing.after_action:
+          change_type: add
+          value: 3.0

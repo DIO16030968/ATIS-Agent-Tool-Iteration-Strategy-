@@ -1,0 +1,105 @@
+version: '1.0'
+id: fang_zufang_list_v1
+target: fang_zufang
+page_type: list
+description: 房天下租房列表页采集策略 - 支持详情页URL自动拼接
+
+loading:
+  wait_strategy: networkidle
+  timeout: 30000
+  element_wait: .houseList
+
+timing:
+  stay_time:
+  - 2
+  - 4
+  between_pages:
+  - 3
+  - 5
+  after_action: 1.0
+
+proxy:
+  enabled: false
+  server: null
+  rotation: false
+
+anti_detection:
+  enabled: true
+  stealth: true
+  random_user_agent: true
+  random_viewport: false
+  disable_webdriver: true
+
+extraction:
+  base_url: "https://zu.fang.com"  # 基础URL，用于拼接相对路径
+  selectors:
+    list_items:
+      selector: .houseList .list
+      type: list
+      fields:
+        title:
+          selector: .title a
+          attribute: text
+        detail_url:
+          selector: .title a
+          attribute: href
+          transform: resolve_url  # 自动解析相对URL为绝对URL
+        price:
+          selector: .price .price
+          attribute: text
+          transform: extract_number
+        price_unit:
+          selector: .price .unit
+          attribute: text
+        layout:
+          selector: .fontIconList .icon-fang" + "[class*='icon']"  # 户型
+          attribute: text
+        area:
+          selector: .fontIconList .icon-fang + span
+          attribute: text
+          transform: extract_number
+        district:
+          selector: .add a:first-child
+          attribute: text
+        address:
+          selector: .add a:last-child
+          attribute: text
+        tags:
+          selector: .fangListLabel span
+          type: list
+          attribute: text
+  rules:
+  - field: title
+    pattern: .+
+    required: true
+  - field: detail_url
+    pattern: .+
+    required: true
+
+# 分页配置
+pagination:
+  enabled: true
+  type: click  # 点击分页
+  selector: .page a.next  # 下一页按钮
+  max_pages: 10  # 最大采集10页
+  wait_after_click: 2.0
+
+retry:
+  max_attempts: 3
+  backoff_factor: 2
+  retry_on:
+  - timeout
+  - network_error
+  - no_such_element
+
+custom_headers:
+  Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+  Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
+  Accept-Encoding: gzip, deflate, br
+  DNT: '1'
+  Connection: keep-alive
+  Referer: https://zu.fang.com/
+
+created_at: '2026-03-22'
+updated_at: '2026-03-22'
+author: ATIS
